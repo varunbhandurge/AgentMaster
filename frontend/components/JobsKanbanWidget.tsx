@@ -38,6 +38,19 @@ export function JobsKanbanWidget({
         </button>
       </div>
 
+      {/* Funnel Conversion Strip */}
+      <div className="grid grid-cols-4 gap-2">
+        {STAGES.map((stage) => {
+          const count = applications.filter((a) => a.stage === stage).length;
+          return (
+            <div key={`metric-${stage}`} className="rounded-xl bg-[#0C0E11]/90 border border-white/[0.06] px-3 py-2 flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">{stage}</span>
+              <span className="font-mono text-sm font-bold text-cyan-300">{count}</span>
+            </div>
+          );
+        })}
+      </div>
+
       {/* Kanban Columns */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {STAGES.map((stage) => {

@@ -49,29 +49,43 @@ export function HealthWidget({
         />
       </div>
 
-      {/* Recovery & Telemetry Strip */}
-      <div className="grid grid-cols-4 gap-2">
-        <div className="rounded-xl bg-[#0C0E11] border border-[#242A35] p-2.5">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400">Recovery</span>
-          <div className="mt-1 font-mono text-lg font-bold text-[#D2FC00]">{health.recovery_score}%</div>
+      {/* Recovery Ring & Telemetry Strip */}
+      <div className="flex items-center gap-3.5 rounded-xl bg-[#0C0E11]/90 border border-white/[0.06] p-3">
+        <div className="relative h-16 w-16 shrink-0 flex items-center justify-center">
+          <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#1E232D" strokeWidth="6" />
+            <circle
+              cx="32"
+              cy="32"
+              r="26"
+              fill="none"
+              stroke="#D2FC00"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={`${Math.round((health.recovery_score / 100) * 163.36)} 163.36`}
+            />
+          </svg>
+          <span className="absolute font-mono text-sm font-bold text-[#D2FC00]">{health.recovery_score}%</span>
         </div>
-        <div className="rounded-xl bg-[#0C0E11] border border-[#242A35] p-2.5">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Activity className="h-2.5 w-2.5 text-emerald-400" /> HRV
-          </span>
-          <div className="mt-1 font-mono text-lg font-bold text-white">{health.hrv_ms}ms</div>
-        </div>
-        <div className="rounded-xl bg-[#0C0E11] border border-[#242A35] p-2.5">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Moon className="h-2.5 w-2.5 text-cyan-400" /> Sleep
-          </span>
-          <div className="mt-1 font-mono text-lg font-bold text-white">{health.sleep_hours}h</div>
-        </div>
-        <div className="rounded-xl bg-[#0C0E11] border border-[#242A35] p-2.5">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-            <Flame className="h-2.5 w-2.5 text-amber-400" /> RHR
-          </span>
-          <div className="mt-1 font-mono text-lg font-bold text-white">{health.resting_hr_bpm}</div>
+        <div className="grid grid-cols-3 gap-2 flex-1">
+          <div className="rounded-lg bg-[#12151A] border border-white/[0.05] p-2">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Activity className="h-2.5 w-2.5 text-emerald-400" /> HRV
+            </span>
+            <div className="mt-0.5 font-mono text-sm font-bold text-white">{health.hrv_ms}ms</div>
+          </div>
+          <div className="rounded-lg bg-[#12151A] border border-white/[0.05] p-2">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Moon className="h-2.5 w-2.5 text-cyan-400" /> Sleep
+            </span>
+            <div className="mt-0.5 font-mono text-sm font-bold text-white">{health.sleep_hours}h</div>
+          </div>
+          <div className="rounded-lg bg-[#12151A] border border-white/[0.05] p-2">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Flame className="h-2.5 w-2.5 text-amber-400" /> RHR
+            </span>
+            <div className="mt-0.5 font-mono text-sm font-bold text-white">{health.resting_hr_bpm}</div>
+          </div>
         </div>
       </div>
 

@@ -17,7 +17,7 @@ import type {
   UserContextState,
 } from "@/lib/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export default function DashboardPage() {
   const [state, setState] = useState<UserContextState | null>(null);
@@ -189,12 +189,12 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0C0E11] text-slate-100">
+    <div className="min-h-screen bg-[#090B0F] ambient-mesh text-slate-100">
       {/* Top Executive Command Bar */}
-      <header className="border-b border-[#242A35] bg-[#0C0E11]/90 backdrop-blur-md sticky top-0 z-30">
+      <header className="border-b border-white/[0.07] bg-[#090B0F]/85 backdrop-blur-xl sticky top-0 z-30">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-[#D2FC00]/15 border border-[#D2FC00]/40 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-[#D2FC00]/15 border border-[#D2FC00]/40 flex items-center justify-center shadow-[0_0_20px_-4px_rgba(210,252,0,0.35)]">
               <Cpu className="h-4 w-4 text-[#D2FC00]" />
             </div>
             <div>
@@ -208,19 +208,29 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {state && (
+              <div className="hidden md:flex items-center gap-2 mr-2">
+                <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-slate-300">
+                  Recovery <strong className="text-[#D2FC00]">{state.health.recovery_score}%</strong>
+                </span>
+                <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-slate-300">
+                  Net Worth <strong className="text-emerald-400">${(state.wealth.portfolio_value / 1000).toFixed(1)}k</strong>
+                </span>
+              </div>
+            )}
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-mono ${
                 sseConnected
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
               }`}
             >
               <Radio className="h-3 w-3" />
-              {sseConnected ? "SSE Live" : "Connecting"}
+              {API_BASE.startsWith("/") ? "Cloud Swarm Live" : sseConnected ? "SSE Live" : "Connecting"}
             </span>
             <button
               onClick={() => void fetchState()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#D2FC00]/40 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#12151A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#D2FC00]/40 transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
