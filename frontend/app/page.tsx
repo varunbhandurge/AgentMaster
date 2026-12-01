@@ -141,6 +141,18 @@ export default function DashboardPage() {
     }
   };
 
+  const handleAddJob = async (company: string, role: string) => {
+    const res = await fetch(`${API_BASE}/jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company, role }),
+    });
+    if (res.ok) {
+      await fetchState();
+      pushToast(`Added ${company} — ${role}`, "success");
+    }
+  };
+
   const handleResolveProposal = async (id: string, decision: "APPROVED" | "REJECTED") => {
     const res = await fetch(`${API_BASE}/proposals/${id}/resolve`, {
       method: "POST",
@@ -337,6 +349,7 @@ export default function DashboardPage() {
               <JobsKanbanWidget
                 applications={state.jobs.applications}
                 onMoveStage={handleMoveStage}
+                onAddJob={handleAddJob}
                 onSyncInbox={() => void handleChat("Sync my job applications from inbox")}
               />
               <InboxCareerWidget

@@ -239,12 +239,12 @@ function createEmptyCleanState(): UserContextState {
       resting_hr_bpm: 0,
       hrv_ms: 0,
       sleep_hours: 0,
-      sleep_quality: "Awaiting Sync",
+      sleep_quality: "Awaiting Apple Health Sync",
       active_calories: 0,
       water_ml: 0,
       water_target_ml: 3500,
-      training_readiness: "Connect Apple Health XML or iOS Shortcut",
-      meal_plan_note: "No telemetry synced yet. Upload Apple Health XML or ask the AI Curator.",
+      training_readiness: "Upload Apple Health XML or connect iOS Shortcut",
+      meal_plan_note: "No telemetry synced yet. Log water or sync Apple Health.",
       reminders: [],
       macros: { calories_current: 0, calories_target: 2300, protein_g: 0, protein_target_g: 180, carbs_g: 0, carbs_target_g: 220, fat_g: 0, fat_target_g: 65 },
       last_synced_at: nowIso(),
@@ -256,8 +256,8 @@ function createEmptyCleanState(): UserContextState {
       target_role: "Senior BA / Technical Account Manager",
       readiness_pct: 0,
       github_streak_days: 0,
-      daily_quest_title: "Connect GitHub to generate your first Quest",
-      daily_quest_brief: "Ask the Career Agent for today's Senior BA / TAM project.",
+      daily_quest_title: "Connect GitHub / Ask Career Agent for Today's Quest",
+      daily_quest_brief: "Use the Orchestrator Chat to generate your Senior BA / TAM project.",
       portfolio_repo: "varunbhandurge/AgentMaster",
     },
     wealth: {
@@ -266,7 +266,14 @@ function createEmptyCleanState(): UserContextState {
       day_pnl_pct: 0,
       cash_available: 0,
       mode: "PAPER_ADVISORY",
-      watchlist: [],
+      watchlist: [
+        { symbol: "^NSEI", name: "NIFTY 50 Index", segment: "FNO", exchange: "NSE", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live Yahoo Finance India Feed" },
+        { symbol: "^NSEBANK", name: "BANK NIFTY Index", segment: "FNO", exchange: "NSE", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live Yahoo Finance India Feed" },
+        { symbol: "RELIANCE.NS", name: "Reliance Industries", segment: "EQUITY", exchange: "NSE", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live NSE Feed" },
+        { symbol: "TCS.NS", name: "Tata Consultancy Services", segment: "EQUITY", exchange: "NSE", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live NSE Feed" },
+        { symbol: "GC=F", name: "Gold Futures (MCX Proxy)", segment: "COMMODITY", exchange: "MCX", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live Commodity Feed" },
+        { symbol: "CL=F", name: "Crude Oil Futures (MCX Proxy)", segment: "COMMODITY", exchange: "MCX", price: 0, change_pct: 0, rsi_14: 0, sentiment: "NEUTRAL", signal: "Live Commodity Feed" },
+      ],
     },
     pending_proposals: [],
     audit_log: [],
@@ -297,8 +304,9 @@ async function callGemini(prompt: string, systemContext: string): Promise<string
 }
 
 class SwarmMemoryStore {
-  state: UserContextState = createInitialState();
+  state: UserContextState = createEmptyCleanState();
   initializedFromDb = false;
+  quotesFetched = false;
 
   agents: AgentLifecycleRecord[] = [
     { agent_id: "orchestrator", agent_name: "General Orchestrator Agent", domain: "orchestrator", status: "ACTIVE", queue_depth: 0, idle_seconds: 0, idle_threshold_seconds: 86400, last_heartbeat_at: nowIso(), sleep_reason: null },
@@ -310,10 +318,15 @@ class SwarmMemoryStore {
   ];
 
   async ensureHydrated() {
-    if (this.initializedFromDb || !isSupabaseConfigured()) return;
-    const remote = await loadStateFromSupabase();
-    if (remote) this.state = remote;
-    this.initializedFromDb = true;
+    if (!this.initializedFromDb && isSupabaseConfigured()) {
+      const remote = await loadStateFromSupabase();
+      if (remote) this.state = remote;
+      this.initializedFromDb = true;
+    }
+    if (!this.quotesFetched) {
+      this.quotesFetched = true;
+      await this.refreshIndianMarketQuotes();
+    }
   }
 
   async persist() {
@@ -334,29 +347,23 @@ class SwarmMemoryStore {
 
   async refreshIndianMarketQuotes(): Promise<WatchlistAsset[]> {
     this.touchAgent("quant");
-    const yahooMap: Record<string, string> = {
-      "RELIANCE.NS": "RELIANCE.NS",
-      "TCS.NS": "TCS.NS",
-      GOLDM: "GC=F",
-      CRUDEOIL: "CL=F",
-    };
     await Promise.all(
       this.state.wealth.watchlist.map(async (asset) => {
-        const ySymbol = yahooMap[asset.symbol];
-        if (!ySymbol) return;
         try {
-          const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySymbol)}?range=5d&interval=1d`, {
+          const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(asset.symbol)}?range=5d&interval=1d`, {
             cache: "no-store",
+            headers: { "User-Agent": "Mozilla/5.0" },
           });
           if (!res.ok) return;
           const json = (await res.json()) as {
             chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; chartPreviousClose?: number } }> };
           };
           const meta = json.chart?.result?.[0]?.meta;
-          if (meta?.regularMarketPrice && asset.exchange === "NSE") {
+          if (meta?.regularMarketPrice) {
             const prev = meta.chartPreviousClose ?? meta.regularMarketPrice;
             asset.price = Number(meta.regularMarketPrice.toFixed(2));
             asset.change_pct = Number((((asset.price - prev) / prev) * 100).toFixed(2));
+            asset.sentiment = asset.change_pct > 0.3 ? "BULLISH" : asset.change_pct < -0.3 ? "BEARISH" : "NEUTRAL";
           }
         } catch {
           // retain last known quote
@@ -365,6 +372,22 @@ class SwarmMemoryStore {
     );
     await this.persist();
     return this.state.wealth.watchlist;
+  }
+
+  async addJobApplication(company: string, role: string, stage: JobStage = "Applied", source = "Manual") {
+    this.touchAgent("jobs");
+    const job: JobApplication = {
+      id: `job-${Date.now().toString(36)}`,
+      company,
+      role,
+      stage,
+      source,
+      updated_at: nowIso(),
+      next_action: "Added by user",
+    };
+    this.state.jobs.applications.unshift(job);
+    await this.persist();
+    return job;
   }
 
   async addWater(ml: number) {

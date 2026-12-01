@@ -1,6 +1,7 @@
 "use client";
 
-import { Briefcase, ArrowRight } from "lucide-react";
+import { Briefcase, ArrowRight, Plus } from "lucide-react";
+import { useState } from "react";
 import type { JobApplication, JobStage } from "@/lib/types";
 
 const STAGES: JobStage[] = ["Applied", "Screening", "Interview", "Offer"];
@@ -8,12 +9,26 @@ const STAGES: JobStage[] = ["Applied", "Screening", "Interview", "Offer"];
 export function JobsKanbanWidget({
   applications,
   onMoveStage,
+  onAddJob,
   onSyncInbox,
 }: {
   applications: JobApplication[];
   onMoveStage: (jobId: string, stage: JobStage) => Promise<void>;
+  onAddJob: (company: string, role: string) => Promise<void>;
   onSyncInbox: () => void;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+
+  const submitJob = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!company.trim() || !role.trim()) return;
+    await onAddJob(company.trim(), role.trim());
+    setCompany("");
+    setRole("");
+    setAdding(false);
+  };
   return (
     <section className="stealth-card rounded-2xl p-5 flex flex-col gap-4 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -29,14 +44,42 @@ export function JobsKanbanWidget({
           </div>
         </div>
 
-        <button
-          onClick={onSyncInbox}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
-        >
-          Sync From Inbox
-          <ArrowRight className="h-3 w-3" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setAdding((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-cyan-400/50 transition-colors"
+          >
+            <Plus className="h-3 w-3" /> Add Job
+          </button>
+          <button
+            onClick={onSyncInbox}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20 transition-colors"
+          >
+            Sync From Inbox
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
       </div>
+
+      {adding && (
+        <form onSubmit={(e) => void submitJob(e)} className="flex flex-wrap gap-2 rounded-xl sub-tile p-3">
+          <input
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+            placeholder="Company (e.g. Razorpay)"
+            className="flex-1 min-w-[140px] rounded-lg bg-[#12151A] border border-[#242A35] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          />
+          <input
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            placeholder="Role (e.g. Senior BA / TAM)"
+            className="flex-1 min-w-[160px] rounded-lg bg-[#12151A] border border-[#242A35] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          />
+          <button type="submit" className="rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:brightness-110">
+            Save
+          </button>
+        </form>
+      )}
 
       {/* Funnel Conversion Strip */}
       <div className="grid grid-cols-4 gap-2">
