@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom Stealth Executive Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0c0e11;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #242a35;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d2fc00;
+}
+
+.stealth-card {
+  background: linear-gradient(180deg, rgba(23, 26, 33, 0.92) 0%, rgba(18, 21, 26, 0.96) 100%);
+  border: 1px solid #242a35;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+}
