@@ -1,9 +1,8 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { swarmStore } from "@/lib/swarmStore";
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
+  await connection();
   const now = new Date().toISOString();
   const pendingSleep: string[] = [];
   for (const agent of swarmStore.agents) {
