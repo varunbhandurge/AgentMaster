@@ -11,6 +11,14 @@ export interface MacroTargets {
   fat_target_g: number;
 }
 
+export interface HealthReminder {
+  id: string;
+  title: string;
+  time_ist: string;
+  category: "HYDRATION" | "MEAL" | "WORKOUT" | "SLEEP";
+  done: boolean;
+}
+
 export interface HealthState {
   version_id: number;
   recovery_score: number;
@@ -19,8 +27,11 @@ export interface HealthState {
   sleep_hours: number;
   sleep_quality: string;
   active_calories: number;
+  water_ml: number;
+  water_target_ml: number;
   training_readiness: string;
   meal_plan_note: string;
+  reminders: HealthReminder[];
   macros: MacroTargets;
   last_synced_at: string;
 }
@@ -58,11 +69,15 @@ export interface CareerState {
 
 export interface WatchlistAsset {
   symbol: string;
+  name: string;
+  segment: "EQUITY" | "COMMODITY" | "FNO";
+  exchange: "NSE" | "MCX" | "NFO";
   price: number;
   change_pct: number;
   rsi_14: number;
   sentiment: "BULLISH" | "NEUTRAL" | "BEARISH";
   signal: string;
+  fno_meta?: string;
 }
 
 export interface ActionProposal {
@@ -117,4 +132,21 @@ export interface AgentLifecycleRecord {
   idle_threshold_seconds: number;
   last_heartbeat_at: string;
   sleep_reason: string | null;
+}
+
+export interface HealthReport {
+  period: "eod" | "monthly" | "quarterly";
+  title: string;
+  generated_at: string;
+  delivered_via: string;
+  highlights: string[];
+  summary_markdown: string;
+}
+
+export interface IntegrationStatus {
+  supabase: boolean;
+  gemini_ai: boolean;
+  telegram_notify: boolean;
+  resend_email: boolean;
+  indian_market_feed: string;
 }

@@ -6,5 +6,6 @@ export async function POST(req: Request) {
   if (!body.message?.trim()) {
     return NextResponse.json({ detail: "Message cannot be empty" }, { status: 400 });
   }
-  return NextResponse.json(swarmStore.routeChat(body.message));
+  await swarmStore.ensureHydrated();
+  return NextResponse.json(await swarmStore.routeChat(body.message));
 }

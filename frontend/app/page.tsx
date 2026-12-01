@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Cpu, Radio, RefreshCw } from "lucide-react";
+import { Cpu, Moon, Plug, Radio, RefreshCw, Sparkles, Sun } from "lucide-react";
 import { AgentLifecyclePanel } from "@/components/AgentLifecyclePanel";
+import { ConnectServicesModal } from "@/components/ConnectServicesModal";
+import { HealthReportModal } from "@/components/HealthReportModal";
 import { HealthWidget } from "@/components/HealthWidget";
 import { InboxCareerWidget } from "@/components/InboxCareerWidget";
 import { JobsKanbanWidget } from "@/components/JobsKanbanWidget";
@@ -12,6 +14,8 @@ import { WealthWidget } from "@/components/WealthWidget";
 import type {
   AgentLifecycleRecord,
   AgentResponse,
+  HealthReport,
+  IntegrationStatus,
   JobStage,
   SleepDecision,
   UserContextState,
@@ -22,6 +26,10 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 export default function DashboardPage() {
   const [state, setState] = useState<UserContextState | null>(null);
   const [agents, setAgents] = useState<AgentLifecycleRecord[]>([]);
+  const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [activeReport, setActiveReport] = useState<HealthReport | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [sending, setSending] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -32,9 +40,23 @@ export default function DashboardPage() {
       agentName: "General Orchestrator Agent",
       domain: "orchestrator",
       content:
-        "Swarm online. All 6 domain agents are connected to your centralized UserContextState. Ask me for an executive brief, macro/training adjustments, inbox triage, or market signals.",
+        "Swarm online. Tracking Indian Markets (NSE/MCX/NFO), Apple Watch recovery & hydration, your Senior BA/TAM job funnel, and 24/7 sleep-gated agents.",
     },
   ]);
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("agent_master_theme") : null;
+    const initial = saved === "light" ? "light" : "dark";
+    setTheme(initial);
+    document.documentElement.setAttribute("data-theme", initial);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("agent_master_theme", next);
+  };
 
   const pushToast = useCallback((title: string, tone: ToastItem["tone"] = "info") => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -46,18 +68,17 @@ export default function DashboardPage() {
 
   const fetchState = useCallback(async () => {
     try {
-      const [stateRes, agentsRes] = await Promise.all([
+      const [stateRes, agentsRes, intRes] = await Promise.all([
         fetch(`${API_BASE}/state`, { cache: "no-store" }),
         fetch(`${API_BASE}/agents/lifecycle`, { cache: "no-store" }),
+        fetch(`${API_BASE}/integrations/status`, { cache: "no-store" }),
       ]);
       if (!stateRes.ok) throw new Error("Failed to fetch state");
-      const data = (await stateRes.json()) as UserContextState;
-      setState(data);
-      if (agentsRes.ok) {
-        setAgents((await agentsRes.json()) as AgentLifecycleRecord[]);
-      }
+      setState((await stateRes.json()) as UserContextState);
+      if (agentsRes.ok) setAgents((await agentsRes.json()) as AgentLifecycleRecord[]);
+      if (intRes.ok) setIntegrations((await intRes.json()) as IntegrationStatus);
     } catch {
-      pushToast("Backend unreachable on :8000 — start FastAPI to enable live sync.", "warning");
+      pushToast("Unable to reach Swarm API.", "warning");
     }
   }, [pushToast]);
 
@@ -68,9 +89,7 @@ export default function DashboardPage() {
     es.onmessage = (evt) => {
       try {
         const parsed = JSON.parse(evt.data) as { type: string };
-        if (parsed.type !== "connected") {
-          void fetchState();
-        }
+        if (parsed.type !== "connected") void fetchState();
       } catch {
         // ignore keep-alive
       }
@@ -80,8 +99,7 @@ export default function DashboardPage() {
   }, [fetchState]);
 
   const handleChat = async (message: string) => {
-    const userTurn: ChatTurn = { id: `u-${Date.now()}`, role: "user", content: message };
-    setTurns((prev) => [...prev, userTurn]);
+    setTurns((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", content: message }]);
     setSending(true);
     try {
       const res = await fetch(`${API_BASE}/chat`, {
@@ -102,12 +120,8 @@ export default function DashboardPage() {
           insights: data.insights,
         },
       ]);
-      if (data.proposal || data.state_updated) {
-        await fetchState();
-      }
-      if (data.proposal) {
-        pushToast(`HITL Proposal staged: ${data.proposal.title}`, "info");
-      }
+      if (data.proposal || data.state_updated) await fetchState();
+      if (data.proposal) pushToast(`HITL Proposal staged: ${data.proposal.title}`, "info");
     } catch {
       pushToast("Could not reach Orchestrator API.", "warning");
     } finally {
@@ -151,6 +165,41 @@ export default function DashboardPage() {
     }
   };
 
+  const handleAddWater = async (ml: number) => {
+    const res = await fetch(`${API_BASE}/health/water`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ml }),
+    });
+    if (res.ok) {
+      await fetchState();
+      pushToast(`Logged +${ml}ml hydration`, "success");
+    }
+  };
+
+  const handleOpenReport = async (period: "eod" | "monthly" | "quarterly") => {
+    const res = await fetch(`${API_BASE}/reports/health?period=${period}`);
+    if (res.ok) {
+      setActiveReport((await res.json()) as HealthReport);
+    }
+  };
+
+  const handleRefreshMarket = async () => {
+    const res = await fetch(`${API_BASE}/market/refresh`, { method: "POST" });
+    if (res.ok) {
+      await fetchState();
+      pushToast("Refreshed Indian NSE/MCX quotes", "success");
+    }
+  };
+
+  const handleFlushDemo = async () => {
+    const res = await fetch(`${API_BASE}/state/flush`, { method: "POST" });
+    if (res.ok) {
+      await fetchState();
+      pushToast("Demo data flushed. Ready for live data streams.", "info");
+    }
+  };
+
   const handleSimulateWebhook = async () => {
     const res = await fetch(`${API_BASE}/webhooks/email`, {
       method: "POST",
@@ -188,71 +237,101 @@ export default function DashboardPage() {
     }
   };
 
+  const interviewsCount = state?.jobs.applications.filter((a) => a.stage === "Interview").length ?? 0;
+
   return (
-    <div className="min-h-screen bg-[#090B0F] ambient-mesh text-slate-100">
+    <div className="min-h-screen ambient-mesh text-slate-100">
       {/* Top Executive Command Bar */}
-      <header className="border-b border-white/[0.07] bg-[#090B0F]/85 backdrop-blur-xl sticky top-0 z-30">
+      <header className="border-b border-[#242A35] bg-[#090B0F]/85 backdrop-blur-xl sticky top-0 z-30">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-[#D2FC00]/15 border border-[#D2FC00]/40 flex items-center justify-center shadow-[0_0_20px_-4px_rgba(210,252,0,0.35)]">
+            <div className="h-9 w-9 rounded-xl bg-[#D2FC00]/15 border border-[#D2FC00]/40 flex items-center justify-center">
               <Cpu className="h-4 w-4 text-[#D2FC00]" />
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-bold tracking-tight text-white">
-                AGENT MASTER <span className="text-[#D2FC00]">OS</span>
+                AGENT MASTER <span className="text-emerald-400">OS</span>
               </h1>
               <p className="text-[11px] font-mono text-slate-400 hidden sm:block">
-                Life • Career • Wealth Multi-Agent Swarm
+                Life • Career • Indian Wealth Swarm
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {state && (
-              <div className="hidden md:flex items-center gap-2 mr-2">
-                <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-slate-300">
-                  Recovery <strong className="text-[#D2FC00]">{state.health.recovery_score}%</strong>
-                </span>
-                <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-slate-300">
-                  Net Worth <strong className="text-emerald-400">${(state.wealth.portfolio_value / 1000).toFixed(1)}k</strong>
-                </span>
-              </div>
-            )}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setConnectOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/50 transition-colors"
+            >
+              <Plug className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Services</span>
+            </button>
+            <button
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-400/50 transition-colors"
+              title="Toggle Day / Night Mode"
+            >
+              {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-emerald-700" />}
+              <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
+            </button>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-mono ${
-                sseConnected
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-mono ${
+                integrations?.supabase
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-400"
               }`}
             >
               <Radio className="h-3 w-3" />
-              {API_BASE.startsWith("/") ? "Cloud Swarm Live" : sseConnected ? "SSE Live" : "Connecting"}
+              {integrations?.supabase ? "Supabase 24/7" : sseConnected ? "Cloud Swarm" : "Live"}
             </span>
             <button
               onClick={() => void fetchState()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#12151A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#D2FC00]/40 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-400/40 transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Bento Grid + Orchestrator Drawer */}
+      {/* Main Bento Grid + Right-Hand Swarm Sidebar */}
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 grid grid-cols-1 lg:grid-cols-2 gap-5 content-start">
+          {/* Executive Storyteller Banner */}
+          {state && (
+            <div className="lg:col-span-2 stealth-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Sparkles className="h-4 w-4 text-[#D2FC00] mt-0.5 shrink-0" />
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  <strong className="text-white">Daily Brief:</strong> Recovery at{" "}
+                  <span className="font-mono text-emerald-400 font-semibold">{state.health.recovery_score}%</span>, hydration{" "}
+                  <span className="font-mono text-cyan-400 font-semibold">
+                    {state.health.water_ml}/{state.health.water_target_ml}ml
+                  </span>
+                  , <span className="font-mono text-white font-semibold">{interviewsCount}</span> active interview(s), and Indian portfolio at{" "}
+                  <span className="font-mono text-emerald-400 font-semibold">
+                    ₹{state.wealth.portfolio_value.toLocaleString("en-IN")}
+                  </span>
+                  .
+                </p>
+              </div>
+            </div>
+          )}
+
           {state ? (
             <>
               <HealthWidget
                 health={state.health}
                 onUploadXml={handleUploadXml}
+                onAddWater={handleAddWater}
+                onOpenReport={handleOpenReport}
                 onAskAgent={(p) => void handleChat(p)}
               />
               <WealthWidget
                 wealth={state.wealth}
                 proposals={state.pending_proposals}
                 onResolveProposal={handleResolveProposal}
+                onRefreshMarket={handleRefreshMarket}
                 onAskAgent={(p) => void handleChat(p)}
               />
               <JobsKanbanWidget
@@ -270,13 +349,11 @@ export default function DashboardPage() {
           ) : (
             <div className="lg:col-span-2 stealth-card rounded-2xl p-10 text-center space-y-2">
               <div className="text-sm font-semibold text-white">Initializing Centralized User State...</div>
-              <p className="text-xs font-mono text-slate-400">
-                Ensure FastAPI is running on <code className="text-[#D2FC00]">http://localhost:8000</code>
-              </p>
             </div>
           )}
         </div>
 
+        {/* Right Side: 24/7 Agent Swarm + Orchestrator Chat */}
         <div className="lg:col-span-4 flex flex-col gap-5">
           {agents.length > 0 && (
             <AgentLifecyclePanel
@@ -289,6 +366,13 @@ export default function DashboardPage() {
         </div>
       </main>
 
+      <ConnectServicesModal
+        open={connectOpen}
+        status={integrations}
+        onClose={() => setConnectOpen(false)}
+        onFlushDemo={handleFlushDemo}
+      />
+      <HealthReportModal report={activeReport} onClose={() => setActiveReport(null)} />
       <ToastBanner
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}

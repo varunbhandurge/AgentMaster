@@ -5,37 +5,101 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Custom Stealth Executive Scrollbars */
+:root {
+  --bg-canvas: #090b0f;
+  --bg-card: linear-gradient(165deg, rgba(24, 28, 36, 0.9) 0%, rgba(14, 17, 23, 0.97) 100%);
+  --bg-subcard: rgba(12, 14, 17, 0.85);
+  --border-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent-primary: #d2fc00;
+}
+
+html[data-theme="light"] {
+  --bg-canvas: #f6f4ef;
+  --bg-card: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 248, 243, 0.98) 100%);
+  --bg-subcard: #f1eee7;
+  --border-card: rgba(27, 67, 50, 0.12);
+  --text-primary: #141a17;
+  --text-secondary: #526059;
+  --accent-primary: #1b4332;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0c0e11;
+  background: var(--bg-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #242a35;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #d2fc00;
+  background: var(--accent-primary);
 }
 
 .stealth-card {
-  background: linear-gradient(165deg, rgba(24, 28, 36, 0.88) 0%, rgba(14, 17, 23, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
-    0 20px 40px -18px rgba(0, 0, 0, 0.75);
+    0 18px 38px -18px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(12px);
+}
+
+.sub-tile {
+  background: var(--bg-subcard);
+  border: 1px solid var(--border-card);
 }
 
 .ambient-mesh {
   background-image:
-    radial-gradient(circle at 12% 0%, rgba(210, 252, 0, 0.06), transparent 36%),
-    radial-gradient(circle at 88% 8%, rgba(6, 182, 212, 0.06), transparent 34%),
+    radial-gradient(circle at 10% 0%, rgba(210, 252, 0, 0.06), transparent 36%),
+    radial-gradient(circle at 90% 8%, rgba(6, 182, 212, 0.06), transparent 34%),
     radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.04), transparent 40%);
+}
+
+html[data-theme="light"] .ambient-mesh {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(27, 67, 50, 0.06), transparent 38%),
+    radial-gradient(circle at 88% 10%, rgba(217, 119, 6, 0.05), transparent 35%);
+}
+
+/* Light-mode readability overrides for dark-first utility classes */
+html[data-theme="light"] .text-white {
+  color: #141a17 !important;
+}
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-slate-300 {
+  color: #2c3832 !important;
+}
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500 {
+  color: #5c6b64 !important;
+}
+html[data-theme="light"] .bg-\[\#0C0E11\],
+html[data-theme="light"] .bg-\[\#0C0E11\]\/90,
+html[data-theme="light"] .bg-\[\#090B0F\],
+html[data-theme="light"] .bg-\[\#090B0F\]\/85 {
+  background-color: #f1eee7 !important;
+}
+html[data-theme="light"] .bg-\[\#12151A\],
+html[data-theme="light"] .bg-\[\#171A21\] {
+  background-color: #ffffff !important;
+}
+html[data-theme="light"] .border-\[\#242A35\] {
+  border-color: rgba(27, 67, 50, 0.14) !important;
 }

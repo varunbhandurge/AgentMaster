@@ -1,18 +1,26 @@
+import {
+  isSupabaseConfigured,
+  loadStateFromSupabase,
+  saveAgentsToSupabase,
+  saveStateToSupabase,
+} from "./supabase";
 import type {
   ActionProposal,
   AgentLifecycleRecord,
   AgentResponse,
+  HealthReport,
   InboxMessage,
   JobApplication,
   JobStage,
   SleepDecision,
   UserContextState,
+  WatchlistAsset,
 } from "./types";
 
 const nowIso = () => new Date().toISOString();
 
-class SwarmMemoryStore {
-  state: UserContextState = {
+function createInitialState(): UserContextState {
+  return {
     health: {
       version_id: 1,
       recovery_score: 84,
@@ -21,8 +29,15 @@ class SwarmMemoryStore {
       sleep_hours: 7.6,
       sleep_quality: "Optimal",
       active_calories: 520,
+      water_ml: 1750,
+      water_target_ml: 3500,
       training_readiness: "High Volume — Push/Pull Hypertrophy",
-      meal_plan_note: "High-protein post-workout bowl (+40g whey/oats) to hit 185g target.",
+      meal_plan_note: "Post-workout: 180g tandoori chicken / paneer, 150g basmati rice, dal + cucumber salad.",
+      reminders: [
+        { id: "rem-1", title: "Drink 500ml electrolytes + water", time_ist: "16:30 IST", category: "HYDRATION", done: true },
+        { id: "rem-2", title: "High-protein dinner (45g P)", time_ist: "20:30 IST", category: "MEAL", done: false },
+        { id: "rem-3", title: "Wind-down & Apple Watch Sleep Mode", time_ist: "22:45 IST", category: "SLEEP", done: false },
+      ],
       macros: {
         calories_current: 1650,
         calories_target: 2350,
@@ -45,7 +60,7 @@ class SwarmMemoryStore {
           stage: "Interview",
           source: "Greenhouse",
           updated_at: nowIso(),
-          next_action: "System Architecture Round — Thu 2:00 PM",
+          next_action: "System Architecture Round — Thu 2:00 PM IST",
         },
         {
           id: "job-2",
@@ -67,8 +82,8 @@ class SwarmMemoryStore {
         },
         {
           id: "job-4",
-          company: "Stripe",
-          role: "Senior Solutions Analyst",
+          company: "Razorpay",
+          role: "Senior Solutions BA",
           stage: "Offer",
           source: "Lever",
           updated_at: nowIso(),
@@ -83,7 +98,7 @@ class SwarmMemoryStore {
           id: "msg-1",
           sender: "talent@databricks.com",
           subject: "Interview Confirmation: Senior Technical Account Manager",
-          snippet: "Hi Varun, your technical architecture panel is confirmed for Thursday at 2:00 PM...",
+          snippet: "Hi Varun, your technical architecture panel is confirmed for Thursday at 2:00 PM IST...",
           category: "ATS_UPDATE",
           urgency: "HIGH",
           received_at: nowIso(),
@@ -118,20 +133,86 @@ class SwarmMemoryStore {
       github_streak_days: 12,
       daily_quest_title: "Build an Executive SLA & Usage Telemetry Dashboard",
       daily_quest_brief:
-        "Create a Next.js + SQLite case-study widget demonstrating how a TAM diagnoses API latency spikes and presents ROI to enterprise stakeholders.",
-      portfolio_repo: "varun/tam-ai-portfolio",
+        "Create a Next.js + Supabase case-study widget demonstrating how a TAM diagnoses API latency spikes and presents ROI to enterprise stakeholders.",
+      portfolio_repo: "varunbhandurge/AgentMaster",
     },
     wealth: {
       version_id: 1,
-      portfolio_value: 148250.0,
-      day_pnl_pct: 1.42,
-      cash_available: 22400.0,
+      portfolio_value: 1485000.0,
+      day_pnl_pct: 1.38,
+      cash_available: 245000.0,
       mode: "PAPER_ADVISORY",
       watchlist: [
-        { symbol: "NVDA", price: 138.4, change_pct: 2.15, rsi_14: 61.4, sentiment: "BULLISH", signal: "Momentum Breakout — Trail Stop" },
-        { symbol: "MSFT", price: 428.9, change_pct: 0.68, rsi_14: 53.2, sentiment: "BULLISH", signal: "Accumulate on Pullback to 422" },
-        { symbol: "SPY", price: 598.15, change_pct: 0.41, rsi_14: 58.0, sentiment: "NEUTRAL", signal: "Core Index — Target Weight 45%" },
-        { symbol: "TSLA", price: 342.1, change_pct: -1.35, rsi_14: 44.8, sentiment: "BEARISH", signal: "High Volatility — Wait for Support" },
+        {
+          symbol: "RELIANCE.NS",
+          name: "Reliance Industries",
+          segment: "EQUITY",
+          exchange: "NSE",
+          price: 1294.5,
+          change_pct: 1.45,
+          rsi_14: 58.2,
+          sentiment: "BULLISH",
+          signal: "Breakout above 20-DMA — Accumulate",
+        },
+        {
+          symbol: "TCS.NS",
+          name: "Tata Consultancy Services",
+          segment: "EQUITY",
+          exchange: "NSE",
+          price: 4182.0,
+          change_pct: 0.72,
+          rsi_14: 54.6,
+          sentiment: "BULLISH",
+          signal: "IT Momentum — Hold / Trail SL ₹4,090",
+        },
+        {
+          symbol: "GOLDM",
+          name: "Gold Mini (MCX)",
+          segment: "COMMODITY",
+          exchange: "MCX",
+          price: 76420.0,
+          change_pct: 0.88,
+          rsi_14: 63.1,
+          sentiment: "BULLISH",
+          signal: "Safe-haven bid — Buy on dips near ₹75,900",
+          fno_meta: "Lot: 100g • Expiry: 05 Dec",
+        },
+        {
+          symbol: "CRUDEOIL",
+          name: "Crude Oil (MCX)",
+          segment: "COMMODITY",
+          exchange: "MCX",
+          price: 5845.0,
+          change_pct: -0.94,
+          rsi_14: 43.5,
+          sentiment: "BEARISH",
+          signal: "Resistance at ₹5,960 — Short/Avoid",
+          fno_meta: "Lot: 100 bbl • Inventory Watch",
+        },
+        {
+          symbol: "NIFTY 24500 CE",
+          name: "NIFTY Weekly Call",
+          segment: "FNO",
+          exchange: "NFO",
+          price: 142.8,
+          change_pct: 18.4,
+          rsi_14: 64.0,
+          sentiment: "BULLISH",
+          signal: "Bull Call Spread w/ 24700 CE — Max Risk ₹6,200",
+          fno_meta: "OI: 42.1L • IV: 13.8% • Delta: 0.44",
+        },
+        {
+          symbol: "BANKNIFTY 52000 PE",
+          name: "BANKNIFTY Put Hedge",
+          segment: "FNO",
+          exchange: "NFO",
+          price: 196.5,
+          change_pct: -6.2,
+          rsi_14: 41.2,
+          sentiment: "NEUTRAL",
+          signal: "Short Strangle / Hedge against RBI policy vol",
+          fno_meta: "OI: 28.4L • IV: 15.1% • Delta: -0.32",
+        },
       ],
     },
     pending_proposals: [
@@ -139,15 +220,85 @@ class SwarmMemoryStore {
         id: "prop-1",
         agent: "Quantitative Market Analysis Agent",
         action_type: "PLACE_ORDER",
-        title: "Rebalance: Buy 10 Shares MSFT (Paper)",
-        summary: "FinGPT sentiment +0.74, RSI 53.2. Uses $4,289 from cash reserve to bring Tech allocation to target.",
-        payload: { symbol: "MSFT", side: "buy", qty: 10, order_type: "limit", limit_price: 428.9 },
+        title: "NSE/NFO: NIFTY 24500-24700 Bull Call Spread (Paper)",
+        summary: "TradeBuddy Quant: PCR 1.24, India VIX 13.8. Buy 1 Lot NIFTY 24500 CE @ ₹142.8, Sell 1 Lot 24700 CE @ ₹64.2.",
+        payload: { exchange: "NFO", symbol: "NIFTY 24500 CE", side: "buy", qty: 25, order_type: "limit", limit_price: 142.8 },
         status: "PENDING",
         created_at: nowIso(),
       },
     ],
     audit_log: [],
   };
+}
+
+function createEmptyCleanState(): UserContextState {
+  return {
+    health: {
+      version_id: 1,
+      recovery_score: 0,
+      resting_hr_bpm: 0,
+      hrv_ms: 0,
+      sleep_hours: 0,
+      sleep_quality: "Awaiting Sync",
+      active_calories: 0,
+      water_ml: 0,
+      water_target_ml: 3500,
+      training_readiness: "Connect Apple Health XML or iOS Shortcut",
+      meal_plan_note: "No telemetry synced yet. Upload Apple Health XML or ask the AI Curator.",
+      reminders: [],
+      macros: { calories_current: 0, calories_target: 2300, protein_g: 0, protein_target_g: 180, carbs_g: 0, carbs_target_g: 220, fat_g: 0, fat_target_g: 65 },
+      last_synced_at: nowIso(),
+    },
+    jobs: { version_id: 1, applications: [] },
+    inbox: { version_id: 1, messages: [] },
+    career: {
+      version_id: 1,
+      target_role: "Senior BA / Technical Account Manager",
+      readiness_pct: 0,
+      github_streak_days: 0,
+      daily_quest_title: "Connect GitHub to generate your first Quest",
+      daily_quest_brief: "Ask the Career Agent for today's Senior BA / TAM project.",
+      portfolio_repo: "varunbhandurge/AgentMaster",
+    },
+    wealth: {
+      version_id: 1,
+      portfolio_value: 0,
+      day_pnl_pct: 0,
+      cash_available: 0,
+      mode: "PAPER_ADVISORY",
+      watchlist: [],
+    },
+    pending_proposals: [],
+    audit_log: [],
+  };
+}
+
+async function callGemini(prompt: string, systemContext: string): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: `${systemContext}\n\nUser request: ${prompt}` }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 450 },
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
+  } catch {
+    return null;
+  }
+}
+
+class SwarmMemoryStore {
+  state: UserContextState = createInitialState();
+  initializedFromDb = false;
 
   agents: AgentLifecycleRecord[] = [
     { agent_id: "orchestrator", agent_name: "General Orchestrator Agent", domain: "orchestrator", status: "ACTIVE", queue_depth: 0, idle_seconds: 0, idle_threshold_seconds: 86400, last_heartbeat_at: nowIso(), sleep_reason: null },
@@ -157,6 +308,19 @@ class SwarmMemoryStore {
     { agent_id: "jobs", agent_name: "Job Application Tracker Agent", domain: "jobs", status: "ACTIVE", queue_depth: 0, idle_seconds: 10, idle_threshold_seconds: 180, last_heartbeat_at: nowIso(), sleep_reason: null },
     { agent_id: "quant", agent_name: "Quantitative Market Analysis Agent", domain: "wealth", status: "ACTIVE", queue_depth: 0, idle_seconds: 5, idle_threshold_seconds: 150, last_heartbeat_at: nowIso(), sleep_reason: null },
   ];
+
+  async ensureHydrated() {
+    if (this.initializedFromDb || !isSupabaseConfigured()) return;
+    const remote = await loadStateFromSupabase();
+    if (remote) this.state = remote;
+    this.initializedFromDb = true;
+  }
+
+  async persist() {
+    if (isSupabaseConfigured()) {
+      await Promise.all([saveStateToSupabase(this.state), saveAgentsToSupabase(this.agents)]);
+    }
+  }
 
   touchAgent(agentId: string) {
     const rec = this.agents.find((a) => a.agent_id === agentId);
@@ -168,18 +332,122 @@ class SwarmMemoryStore {
     }
   }
 
-  routeChat(message: string): AgentResponse {
+  async refreshIndianMarketQuotes(): Promise<WatchlistAsset[]> {
+    this.touchAgent("quant");
+    const yahooMap: Record<string, string> = {
+      "RELIANCE.NS": "RELIANCE.NS",
+      "TCS.NS": "TCS.NS",
+      GOLDM: "GC=F",
+      CRUDEOIL: "CL=F",
+    };
+    await Promise.all(
+      this.state.wealth.watchlist.map(async (asset) => {
+        const ySymbol = yahooMap[asset.symbol];
+        if (!ySymbol) return;
+        try {
+          const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySymbol)}?range=5d&interval=1d`, {
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const json = (await res.json()) as {
+            chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; chartPreviousClose?: number } }> };
+          };
+          const meta = json.chart?.result?.[0]?.meta;
+          if (meta?.regularMarketPrice && asset.exchange === "NSE") {
+            const prev = meta.chartPreviousClose ?? meta.regularMarketPrice;
+            asset.price = Number(meta.regularMarketPrice.toFixed(2));
+            asset.change_pct = Number((((asset.price - prev) / prev) * 100).toFixed(2));
+          }
+        } catch {
+          // retain last known quote
+        }
+      }),
+    );
+    await this.persist();
+    return this.state.wealth.watchlist;
+  }
+
+  async addWater(ml: number) {
+    this.touchAgent("fitness");
+    this.state.health.water_ml = Math.max(0, this.state.health.water_ml + ml);
+    this.state.health.last_synced_at = nowIso();
+    await this.persist();
+    return this.state.health;
+  }
+
+  async generateHealthReport(period: "eod" | "monthly" | "quarterly"): Promise<HealthReport> {
+    this.touchAgent("fitness");
+    const h = this.state.health;
+    const hydrationPct = h.water_target_ml ? Math.round((h.water_ml / h.water_target_ml) * 100) : 0;
+    const proteinPct = h.macros.protein_target_g ? Math.round((h.macros.protein_g / h.macros.protein_target_g) * 100) : 0;
+    const titleMap = {
+      eod: "End-of-Day (EOD) Health & Recovery Report",
+      monthly: "Monthly Biometric & Nutrition Trend Report",
+      quarterly: "Quarterly Metabolic & Performance Review",
+    };
+    const highlights = [
+      `Recovery Score: ${h.recovery_score}% (${h.sleep_quality})`,
+      `Sleep: ${h.sleep_hours}h | HRV: ${h.hrv_ms}ms | RHR: ${h.resting_hr_bpm} bpm`,
+      `Hydration: ${h.water_ml}ml / ${h.water_target_ml}ml (${hydrationPct}%)`,
+      `Protein Compliance: ${h.macros.protein_g}g / ${h.macros.protein_target_g}g (${proteinPct}%)`,
+    ];
+
+    const aiSummary = await callGemini(
+      `Generate a concise ${period.toUpperCase()} health & Indian diet report based on: ${highlights.join("; ")}.`,
+      "You are the Fitness & Diet Curator Agent. Give actionable, concise bullet points.",
+    );
+
+    const summary_markdown =
+      aiSummary ??
+      `### ${titleMap[period]}\n` +
+        highlights.map((x) => `- ${x}`).join("\n") +
+        `\n\n**Curator Recommendation:** ${
+          hydrationPct < 80
+            ? "Increase water intake by 500ml before 21:00 IST."
+            : "Hydration on track."
+        } ${h.meal_plan_note}`;
+
+    let delivered_via = "Dashboard Preview (Set RESEND_API_KEY or TELEGRAM_BOT_TOKEN for auto-send)";
+    const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+    const tgChat = process.env.TELEGRAM_CHAT_ID;
+    if (tgToken && tgChat) {
+      await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: tgChat, text: summary_markdown }),
+      }).catch(() => null);
+      delivered_via = "Telegram Bot";
+    }
+
+    return {
+      period,
+      title: titleMap[period],
+      generated_at: nowIso(),
+      delivered_via,
+      highlights,
+      summary_markdown,
+    };
+  }
+
+  async routeChat(message: string): Promise<AgentResponse> {
     const m = message.toLowerCase();
-    if (/workout|meal|macro|protein|sleep|hrv|health|diet|apple watch/.test(m)) {
+    if (/workout|meal|macro|protein|sleep|hrv|health|diet|water|hydrat|apple watch/.test(m)) {
       this.touchAgent("fitness");
       const h = this.state.health;
       const remP = Math.max(0, h.macros.protein_target_g - h.macros.protein_g);
       const remK = Math.max(0, h.macros.calories_target - h.macros.calories_current);
+      const remW = Math.max(0, h.water_target_ml - h.water_ml);
+      const aiMsg = await callGemini(
+        message,
+        `You are the Fitness & Diet Curator Agent. Recovery=${h.recovery_score}%, HRV=${h.hrv_ms}ms, Sleep=${h.sleep_hours}h, Remaining kcal=${remK}, Remaining protein=${remP}g, Remaining water=${remW}ml. Prefer Indian/high-protein meal options.`,
+      );
       return {
         agent_name: "Fitness & Diet Curator Agent",
         domain: "health",
-        message: `**Fitness & Nutrition Brief:** Recovery **${h.recovery_score}%** (HRV \`${h.hrv_ms}ms\`, Sleep \`${h.sleep_hours}h\`). You have **${remK} kcal** and **${remP}g protein** remaining—recommended: 200g grilled salmon, 150g jasmine rice, roasted broccoli.`,
-        insights: [`Recovery: ${h.recovery_score}%`, `Protein Left: ${remP}g`, h.training_readiness],
+        message:
+          aiMsg ??
+          `**Fitness & Diet Plan:** Recovery **${h.recovery_score}%** | Water left **${remW}ml** | Remaining **${remK} kcal** & **${remP}g protein**. Recommended Indian dinner: 200g tandoori chicken or paneer bhurji, 2 phulkas / 120g jeera rice, cucumber raita.`,
+        insights: [`Recovery: ${h.recovery_score}%`, `Protein Left: ${remP}g`, `Water Left: ${remW}ml`],
         proposal: null,
         state_updated: false,
       };
@@ -190,7 +458,11 @@ class SwarmMemoryStore {
       return {
         agent_name: "Inbox & Triage Agent",
         domain: "inbox",
-        message: `**Priority Inbox Triage:** Found **${urgent.length} high-priority** messages:\n` + urgent.slice(0, 4).map((x) => `- **[${x.category}]** \`${x.sender}\` — ${x.subject}`).join("\n"),
+        message:
+          urgent.length > 0
+            ? `**Priority Inbox Triage:** Found **${urgent.length} high-priority** messages:\n` +
+              urgent.slice(0, 4).map((x) => `- **[${x.category}]** \`${x.sender}\` — ${x.subject}`).join("\n")
+            : "**Inbox Clear:** No urgent ATS or recruiter emails in queue.",
         insights: [`Urgent: ${urgent.length}`, `Unsynced: ${urgent.filter((x) => !x.processed_by_job_tracker).length}`],
         proposal: null,
         state_updated: false,
@@ -201,6 +473,7 @@ class SwarmMemoryStore {
       const synced = this.syncJobsFromInbox();
       const apps = this.state.jobs.applications;
       const interviews = apps.filter((a) => a.stage === "Interview").length;
+      if (synced.length) await this.persist();
       return {
         agent_name: "Job Application Tracker Agent",
         domain: "jobs",
@@ -225,6 +498,7 @@ class SwarmMemoryStore {
           created_at: nowIso(),
         };
         this.state.pending_proposals.unshift(proposal);
+        await this.persist();
         return {
           agent_name: "Career & Portfolio Agent",
           domain: "career",
@@ -243,27 +517,38 @@ class SwarmMemoryStore {
         state_updated: false,
       };
     }
-    if (/stock|market|trade|rebalance|nvda|msft|spy|alpaca|rsi|signal/.test(m)) {
+    if (/stock|market|trade|rebalance|nifty|banknifty|reliance|tcs|gold|crude|mcx|fno|f&o|option|signal/.test(m)) {
       this.touchAgent("quant");
       const w = this.state.wealth;
-      if (/rebalance|buy|trade|suggest|signal/.test(m)) {
-        const target = w.watchlist[0];
+      if (/rebalance|buy|trade|suggest|signal|option|fno/.test(m)) {
+        const fno = w.watchlist.find((a) => a.segment === "FNO") ?? w.watchlist[0];
+        if (!fno) {
+          return {
+            agent_name: "Quantitative Market Analysis Agent",
+            domain: "wealth",
+            message: "**No Watchlist Data:** Demo data was flushed. Add NSE/MCX/NFO symbols or connect Zerodha Kite/Yahoo Finance.",
+            insights: ["Watchlist Empty"],
+            proposal: null,
+            state_updated: false,
+          };
+        }
         const proposal: ActionProposal = {
           id: `prop-${Date.now().toString(36)}`,
           agent: "Quantitative Market Analysis Agent",
           action_type: "PLACE_ORDER",
-          title: `Paper Trade: Buy 5 Shares ${target.symbol}`,
-          summary: `FinGPT/OSINT signal: ${target.sentiment} (RSI ${target.rsi_14}). Estimated notional: $${(target.price * 5).toFixed(2)}.`,
-          payload: { symbol: target.symbol, side: "buy", qty: 5, order_type: "limit", limit_price: target.price },
+          title: `Indian ${fno.exchange}: ${fno.symbol} (${w.mode})`,
+          summary: `TradeBuddy Quant: ${fno.signal}. Price ₹${fno.price.toLocaleString("en-IN")} | RSI ${fno.rsi_14}.`,
+          payload: { exchange: fno.exchange, symbol: fno.symbol, side: "buy", qty: fno.segment === "FNO" ? 25 : 10, limit_price: fno.price },
           status: "PENDING",
           created_at: nowIso(),
         };
         this.state.pending_proposals.unshift(proposal);
+        await this.persist();
         return {
           agent_name: "Quantitative Market Analysis Agent",
           domain: "wealth",
-          message: `**Quant Proposal Generated (${w.mode}):** Staged limit buy for **5x ${target.symbol} @ $${target.price.toFixed(2)}**. Approve in the Wealth widget.`,
-          insights: [`Portfolio: $${w.portfolio_value.toLocaleString()}`, `Signal: ${target.symbol} ${target.sentiment}`],
+          message: `**Indian Market Signal (${fno.exchange}):** Staged **${fno.symbol} @ ₹${fno.price.toLocaleString("en-IN")}**. ${fno.signal}. Approve in the Wealth widget.`,
+          insights: [`Portfolio: ₹${w.portfolio_value.toLocaleString("en-IN")}`, `${fno.exchange}: ${fno.sentiment}`],
           proposal,
           state_updated: true,
         };
@@ -271,8 +556,8 @@ class SwarmMemoryStore {
       return {
         agent_name: "Quantitative Market Analysis Agent",
         domain: "wealth",
-        message: `**Market Pulse:** Net Worth **$${w.portfolio_value.toLocaleString()}** (+${w.day_pnl_pct}% today) | Cash **$${w.cash_available.toLocaleString()}**.`,
-        insights: [`Watchlist: ${w.watchlist.length} tickers`, `Mode: ${w.mode}`],
+        message: `**Indian Market Pulse (NSE/MCX/NFO):** Net Worth **₹${w.portfolio_value.toLocaleString("en-IN")}** (+${w.day_pnl_pct}% today) | Cash **₹${w.cash_available.toLocaleString("en-IN")}**.`,
+        insights: [`Tracked: ${w.watchlist.length} Indian instruments`, `Mode: ${w.mode}`],
         proposal: null,
         state_updated: false,
       };
@@ -284,7 +569,7 @@ class SwarmMemoryStore {
     return {
       agent_name: "General Orchestrator Agent",
       domain: "orchestrator",
-      message: `**Executive Swarm Brief:**\n- **Health:** Recovery \`${this.state.health.recovery_score}%\` | Sleep \`${this.state.health.sleep_hours}h\`\n- **Career & Jobs:** \`${interviews}\` active interview(s) | Quest: *${this.state.career.daily_quest_title}*\n- **Wealth:** \`$${this.state.wealth.portfolio_value.toLocaleString()}\` | \`${pending}\` pending approval(s)`,
+      message: `**Executive Swarm Brief:**\n- **Health:** Recovery \`${this.state.health.recovery_score}%\` | Water \`${this.state.health.water_ml}/${this.state.health.water_target_ml}ml\`\n- **Career & Jobs:** \`${interviews}\` active interview(s) | Quest: *${this.state.career.daily_quest_title}*\n- **Indian Wealth:** \`₹${this.state.wealth.portfolio_value.toLocaleString("en-IN")}\` | \`${pending}\` pending approval(s)`,
       insights: [`Recovery: ${this.state.health.recovery_score}%`, `Interviews: ${interviews}`, `Pending HITL: ${pending}`],
       proposal: null,
       state_updated: false,
@@ -322,7 +607,7 @@ class SwarmMemoryStore {
     return synced;
   }
 
-  ingestEmail(sender: string, subject: string, snippet: string) {
+  async ingestEmail(sender: string, subject: string, snippet: string) {
     this.touchAgent("inbox");
     const t = `${sender} ${subject} ${snippet}`.toLowerCase();
     const category: InboxMessage["category"] = /workday|greenhouse|lever|ashby|interview|offer/.test(t)
@@ -343,10 +628,11 @@ class SwarmMemoryStore {
     };
     this.state.inbox.messages.unshift(msg);
     const synced = category !== "GENERAL" ? this.syncJobsFromInbox() : [];
+    await this.persist();
     return { email: msg, synced_jobs: synced };
   }
 
-  resolveSleep(agentId: string, decision: SleepDecision) {
+  async resolveSleep(agentId: string, decision: SleepDecision) {
     const rec = this.agents.find((a) => a.agent_id === agentId);
     if (!rec) return null;
     if (decision === "APPROVE_SLEEP" && agentId !== "orchestrator") {
@@ -358,7 +644,14 @@ class SwarmMemoryStore {
       rec.sleep_reason = null;
     }
     rec.last_heartbeat_at = nowIso();
+    await this.persist();
     return rec;
+  }
+
+  async flushDemoData() {
+    this.state = createEmptyCleanState();
+    await this.persist();
+    return this.state;
   }
 }
 

@@ -1,0 +1,27 @@
+name: Automated Health Reports (EOD / Monthly / Quarterly)
+
+on:
+  schedule:
+    # EOD Report: 21:30 IST (16:00 UTC) daily
+    - cron: "0 16 * * *"
+    # Monthly Report: 1st of every month at 09:00 IST (03:30 UTC)
+    - cron: "30 3 1 * *"
+    # Quarterly Report: Jan 1, Apr 1, Jul 1, Oct 1 at 09:00 IST (03:30 UTC)
+    - cron: "30 3 1 1,4,7,10 *"
+  workflow_dispatch:
+
+jobs:
+  send-reports:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger EOD Health Report
+        run: |
+          curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=eod"
+      - name: Trigger Monthly Report (if 1st of month)
+        if: ${{ github.event.schedule == '30 3 1 * *' }}
+        run: |
+          curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=monthly"
+      - name: Trigger Quarterly Report (if quarter start)
+        if: ${{ github.event.schedule == '30 3 1 1,4,7,10 *' }}
+        run: |
+          curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=quarterly"
