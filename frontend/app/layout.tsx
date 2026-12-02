@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Agent Master — Life, Career & Wealth OS",
-  description: "Multi-Agent Swarm Dashboard for Health Telemetry, Job Funnel, Vibecoding, and Quantitative Wealth.",
+  description: "Multi-Agent Swarm Dashboard for Health Telemetry, Job Funnel, Vibecoding, and Indian Quantitative Wealth.",
 };
 
 export default function RootLayout({
@@ -25,8 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-screen bg-[#0C0E11] text-slate-100 font-sans antialiased selection:bg-[#D2FC00]/20 selection:text-[#D2FC00]">
+    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`} data-theme="light">
+      <body className="min-h-screen font-sans antialiased selection:bg-blue-500/20 selection:text-blue-600">
         {children}
       </body>
     </html>

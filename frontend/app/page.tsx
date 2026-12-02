@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const [state, setState] = useState<UserContextState | null>(null);
   const [agents, setAgents] = useState<AgentLifecycleRecord[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [connectOpen, setConnectOpen] = useState(false);
   const [activeReport, setActiveReport] = useState<HealthReport | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
@@ -46,7 +46,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem("agent_master_theme") : null;
-    const initial = saved === "light" ? "light" : "dark";
+    const initial = saved === "dark" ? "dark" : "light";
     setTheme(initial);
     document.documentElement.setAttribute("data-theme", initial);
   }, []);
@@ -252,81 +252,79 @@ export default function DashboardPage() {
   const interviewsCount = state?.jobs.applications.filter((a) => a.stage === "Interview").length ?? 0;
 
   return (
-    <div className="min-h-screen ambient-mesh text-slate-100">
-      {/* Top Executive Command Bar */}
-      <header className="border-b border-[#242A35] bg-[#090B0F]/85 backdrop-blur-xl sticky top-0 z-30">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-[#D2FC00]/15 border border-[#D2FC00]/40 flex items-center justify-center">
-              <Cpu className="h-4 w-4 text-[#D2FC00]" />
+    <div className="min-h-screen subtle-grid">
+      {/* Floating Obsidian Pill Navbar (Dribbble Reference Style) */}
+      <header className="sticky top-4 z-30 px-4 sm:px-6 flex justify-center">
+        <div className="w-full max-w-[1440px] rounded-full bg-[#0A0D14] text-white px-4 py-2 shadow-2xl border border-white/10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-full bg-white text-[#0A0D14] flex items-center justify-center font-extrabold">
+              <Cpu className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-bold tracking-tight text-white">
-                AGENT MASTER <span className="text-emerald-400">OS</span>
-              </h1>
-              <p className="text-[11px] font-mono text-slate-400 hidden sm:block">
-                Life • Career • Indian Wealth Swarm
-              </p>
-            </div>
+            <span className="text-sm font-bold tracking-tight">Agent Master</span>
+            <span className="hidden md:inline text-[11px] font-mono text-slate-400 pl-2 border-l border-white/10">
+              Life • Career • Indian Wealth
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setConnectOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors"
             >
-              <Plug className="h-3.5 w-3.5 text-cyan-400" />
+              <Plug className="h-3.5 w-3.5 text-blue-400" />
               <span className="hidden sm:inline">Services</span>
             </button>
             <button
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-400/50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors"
               title="Toggle Day / Night Mode"
             >
-              {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-emerald-700" />}
-              <span className="hidden sm:inline">{theme === "dark" ? "Day" : "Night"}</span>
+              {theme === "light" ? <Moon className="h-3.5 w-3.5 text-blue-300" /> : <Sun className="h-3.5 w-3.5 text-amber-400" />}
+              <span className="hidden sm:inline">{theme === "light" ? "Night" : "Day"}</span>
             </button>
-            <span
-              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-mono ${
-                integrations?.supabase
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-400"
-              }`}
-            >
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-[11px] font-mono text-emerald-300">
               <Radio className="h-3 w-3" />
-              {integrations?.supabase ? "Supabase 24/7" : sseConnected ? "Cloud Swarm" : "Live"}
+              {integrations?.supabase ? "Supabase 24/7" : sseConnected ? "Cloud Live" : "Ready"}
             </span>
             <button
               onClick={() => void fetchState()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#242A35] bg-[#12151A] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-400/40 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white text-[#0A0D14] px-3.5 py-1.5 text-xs font-bold hover:bg-blue-50 transition-colors"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3 w-3" />
+              <span className="hidden sm:inline">Sync</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Bento Grid + Right-Hand Swarm Sidebar */}
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 grid grid-cols-1 lg:grid-cols-2 gap-5 content-start">
-          {/* Executive Storyteller Banner */}
+      {/* Main Bento Grid + Right-Hand Dark AI Teammate Sidebar */}
+      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 grid grid-cols-1 lg:grid-cols-2 gap-6 content-start">
+          {/* Electric Blue Hero Executive Storyteller Card */}
           {state && (
-            <div className="lg:col-span-2 stealth-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <Sparkles className="h-4 w-4 text-[#D2FC00] mt-0.5 shrink-0" />
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  <strong className="text-white">Daily Brief:</strong> Recovery at{" "}
-                  <span className="font-mono text-emerald-400 font-semibold">{state.health.recovery_score}%</span>, hydration{" "}
-                  <span className="font-mono text-cyan-400 font-semibold">
+            <div className="lg:col-span-2 hero-blue-card rounded-3xl p-6 text-white flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-mono">
+                  <Sparkles className="h-3 w-3" /> 24/7 Autonomous Workspace
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                  The workspace that ties your whole life, career & wealth together.
+                </h2>
+                <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+                  Recovery <strong className="text-white">{state.health.recovery_score}%</strong> • Hydration{" "}
+                  <strong className="text-white">
                     {state.health.water_ml}/{state.health.water_target_ml}ml
-                  </span>
-                  , <span className="font-mono text-white font-semibold">{interviewsCount}</span> active interview(s), and Indian portfolio at{" "}
-                  <span className="font-mono text-emerald-400 font-semibold">
-                    ₹{state.wealth.portfolio_value.toLocaleString("en-IN")}
-                  </span>
-                  .
+                  </strong>{" "}
+                  • <strong className="text-white">{interviewsCount}</strong> active interview(s) • Indian Portfolio{" "}
+                  <strong className="text-white">₹{state.wealth.portfolio_value.toLocaleString("en-IN")}</strong>
                 </p>
               </div>
+              <button
+                onClick={() => void handleChat("Give me my executive daily brief")}
+                className="rounded-full bg-white text-blue-700 px-4 py-2 text-xs font-bold shadow-lg hover:bg-blue-50 transition-colors shrink-0"
+              >
+                Ask Orchestrator →
+              </button>
             </div>
           )}
 
