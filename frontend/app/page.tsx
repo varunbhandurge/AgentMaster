@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Cpu, Moon, Plug, Radio, RefreshCw, Sparkles, Sun } from "lucide-react";
+import { AgentActivityChartWidget } from "@/components/AgentActivityChartWidget";
 import { AgentLifecyclePanel } from "@/components/AgentLifecyclePanel";
 import { ConnectServicesModal } from "@/components/ConnectServicesModal";
 import { HealthReportModal } from "@/components/HealthReportModal";
@@ -330,6 +331,7 @@ export default function DashboardPage() {
 
           {state ? (
             <>
+              <AgentActivityChartWidget agents={agents} state={state} />
               <HealthWidget
                 health={state.health}
                 onUploadXml={handleUploadXml}

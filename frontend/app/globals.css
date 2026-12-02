@@ -6,23 +6,23 @@
 }
 
 :root {
-  --bg-canvas: #f5f7fb;
+  --bg-canvas: #f5f6fa;
   --bg-card: #ffffff;
-  --bg-subcard: #f8fafc;
-  --border-card: #e6ebf2;
+  --bg-subcard: #f8f9fc;
+  --border-card: #e7eaf3;
   --text-primary: #0f172a;
   --text-secondary: #64748b;
-  --accent-blue: #2563eb;
+  --accent-blue: #7c5cfc;
 }
 
 html[data-theme="dark"] {
-  --bg-canvas: #090b0f;
-  --bg-card: #11141b;
-  --bg-subcard: #0c0e11;
+  --bg-canvas: #090a0d;
+  --bg-card: #121318;
+  --bg-subcard: #17181f;
   --border-card: rgba(255, 255, 255, 0.08);
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --accent-blue: #3b82f6;
+  --accent-blue: #7c5cfc;
 }
 
 body {
@@ -54,8 +54,8 @@ html[data-theme="dark"] .stealth-card {
 }
 
 .hero-blue-card {
-  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 52%, #60a5fa 100%);
-  box-shadow: 0 20px 45px -15px rgba(37, 99, 235, 0.45);
+  background: linear-gradient(135deg, #6d4aff 0%, #7c5cfc 55%, #f97316 140%);
+  box-shadow: 0 20px 45px -15px rgba(124, 92, 252, 0.38);
 }
 
 .obsidian-ai-card {
