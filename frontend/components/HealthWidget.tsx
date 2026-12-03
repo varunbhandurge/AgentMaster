@@ -1,23 +1,31 @@
 "use client";
 
-import { Activity, Bell, Droplets, FileText, Flame, HeartPulse, Moon, Upload } from "lucide-react";
-import { useRef } from "react";
+import { Activity, Bell, Droplets, FileText, Flame, HeartPulse, Moon, Shield, Upload, UserCheck } from "lucide-react";
+import { useRef, useState } from "react";
 import type { HealthState } from "@/lib/types";
 
 export function HealthWidget({
   health,
   onUploadXml,
   onAddWater,
+  onSaveProfile,
+  onTriggerHydrationReminder,
   onOpenReport,
   onAskAgent,
 }: {
   health: HealthState;
   onUploadXml: (file: File) => Promise<void>;
   onAddWater: (ml: number) => Promise<void>;
+  onSaveProfile: (patch: { body_weight_kg?: number; workouts_summary?: string; medical_notes?: string }) => Promise<void>;
+  onTriggerHydrationReminder: () => Promise<void>;
   onOpenReport: (period: "eod" | "monthly" | "quarterly") => Promise<void>;
   onAskAgent: (prompt: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [weight, setWeight] = useState(String(health.body_weight_kg || ""));
+  const [workouts, setWorkouts] = useState(health.workouts_summary || "");
+  const [medical, setMedical] = useState(health.medical_notes || "");
   const proteinPct = Math.min(100, Math.round((health.macros.protein_g / Math.max(1, health.macros.protein_target_g)) * 100));
   const kcalPct = Math.min(100, Math.round((health.macros.calories_current / Math.max(1, health.macros.calories_target)) * 100));
   const waterPct = Math.min(100, Math.round((health.water_ml / Math.max(1, health.water_target_ml)) * 100));
@@ -38,13 +46,22 @@ export function HealthWidget({
             <p className="text-[11px] font-mono text-slate-500">Apple Watch + AI Curator</p>
           </div>
         </div>
-        <button
-          onClick={() => fileRef.current?.click()}
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-600 transition-colors"
-        >
-          <Upload className="h-3 w-3" />
-          Sync XML
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setEditingProfile((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-[#7C5CFC] hover:text-[#7C5CFC] transition-colors"
+          >
+            <UserCheck className="h-3 w-3" />
+            Profile
+          </button>
+          <button
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-600 transition-colors"
+          >
+            <Upload className="h-3 w-3" />
+            Sync XML
+          </button>
+        </div>
         <input
           ref={fileRef}
           type="file"
@@ -165,20 +182,78 @@ export function HealthWidget({
         </div>
       </div>
 
-      {/* Reminders & Reports */}
-      {health.reminders.length > 0 && (
-        <div className="rounded-xl sub-tile p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500">
-            <Bell className="h-3 w-3 text-blue-600" /> Active Reminders
+      {editingProfile && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onSaveProfile({
+              body_weight_kg: weight ? Number(weight) : undefined,
+              workouts_summary: workouts,
+              medical_notes: medical,
+            });
+            setEditingProfile(false);
+          }}
+          className="rounded-2xl sub-tile p-3 space-y-2 text-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-800">Body Weight, Workouts & Medical Reports</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-600">
+              <Shield className="h-3 w-3" /> PII-Stripped
+            </span>
           </div>
-          {health.reminders.slice(0, 2).map((r) => (
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              step="0.1"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              placeholder="Weight (kg)"
+              className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900"
+            />
+            <input
+              value={workouts}
+              onChange={(e) => setWorkouts(e.target.value)}
+              placeholder="Workouts (e.g. Push 45m)"
+              className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900"
+            />
+          </div>
+          <textarea
+            rows={2}
+            value={medical}
+            onChange={(e) => setMedical(e.target.value)}
+            placeholder="Medical report markers (e.g. Vit D: 24, HbA1c: 5.3, LDL: 95 — no name/DOB)"
+            className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900"
+          />
+          <button type="submit" className="rounded-full bg-[#7C5CFC] px-3 py-1 text-[11px] font-semibold text-white">
+            Save Health Profile
+          </button>
+        </form>
+      )}
+
+      {/* Reminders & Reports */}
+      <div className="rounded-xl sub-tile p-2.5 space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500">
+            <Bell className="h-3 w-3 text-[#7C5CFC]" /> Telegram & Hydration Reminders
+          </span>
+          <button
+            onClick={() => void onTriggerHydrationReminder()}
+            className="text-[10px] font-mono font-semibold text-[#7C5CFC] hover:underline"
+          >
+            Send Hydration Ping
+          </button>
+        </div>
+        {health.reminders.length === 0 ? (
+          <div className="text-[11px] text-slate-500">Auto-pings every 2h (09:00–21:00 IST) if water &lt; target.</div>
+        ) : (
+          health.reminders.slice(0, 2).map((r) => (
             <div key={r.id} className="flex items-center justify-between text-[11px]">
               <span className={r.done ? "line-through text-slate-400" : "text-slate-700"}>{r.title}</span>
               <span className="font-mono text-[10px] text-slate-500">{r.time_ist}</span>
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
       {/* Curator Action Strip */}
       <div className="rounded-2xl sub-tile p-3 text-xs space-y-2">

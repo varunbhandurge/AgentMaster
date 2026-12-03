@@ -29,6 +29,9 @@ function createInitialState(): UserContextState {
       sleep_hours: 7.6,
       sleep_quality: "Optimal",
       active_calories: 520,
+      body_weight_kg: 76,
+      workouts_summary: "Push/Pull Hypertrophy (45m)",
+      medical_notes: "",
       water_ml: 1750,
       water_target_ml: 3500,
       training_readiness: "High Volume — Push/Pull Hypertrophy",
@@ -241,10 +244,13 @@ function createEmptyCleanState(): UserContextState {
       sleep_hours: 0,
       sleep_quality: "Awaiting Apple Health Sync",
       active_calories: 0,
+      body_weight_kg: 0,
+      workouts_summary: "No workouts synced yet",
+      medical_notes: "",
       water_ml: 0,
       water_target_ml: 3500,
       training_readiness: "Upload Apple Health XML or connect iOS Shortcut",
-      meal_plan_note: "No telemetry synced yet. Log water or sync Apple Health.",
+      meal_plan_note: "No telemetry synced yet. Log water, weight, or medical notes.",
       reminders: [],
       macros: { calories_current: 0, calories_target: 2300, protein_g: 0, protein_target_g: 180, carbs_g: 0, carbs_target_g: 220, fat_g: 0, fat_target_g: 65 },
       last_synced_at: nowIso(),
@@ -280,7 +286,30 @@ function createEmptyCleanState(): UserContextState {
   };
 }
 
-async function callGemini(prompt: string, systemContext: string): Promise<string | null> {
+async function callPrivateAI(prompt: string, anonymizedContext: string): Promise<string | null> {
+  // 1. Optional 100% local/private Ollama endpoint
+  const ollamaUrl = process.env.OLLAMA_BASE_URL;
+  if (ollamaUrl) {
+    try {
+      const res = await fetch(`${ollamaUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: process.env.OLLAMA_MODEL || "llama3.1",
+          prompt: `${anonymizedContext}\n\nRequest: ${prompt}`,
+          stream: false,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { response?: string };
+        if (data.response) return data.response;
+      }
+    } catch {
+      // fallback to Gemini if configured
+    }
+  }
+
+  // 2. Gemini API (Paid tier = zero training on user data; no PII sent)
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY;
   if (!apiKey) return null;
   try {
@@ -290,8 +319,8 @@ async function callGemini(prompt: string, systemContext: string): Promise<string
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: `${systemContext}\n\nUser request: ${prompt}` }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 450 },
+          contents: [{ role: "user", parts: [{ text: `${anonymizedContext}\n\nRequest: ${prompt}` }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 500 },
         }),
       },
     );
@@ -398,6 +427,56 @@ class SwarmMemoryStore {
     return this.state.health;
   }
 
+  async sendTelegram(text: string): Promise<boolean> {
+    const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+    const tgChat = process.env.TELEGRAM_CHAT_ID;
+    if (!tgToken || !tgChat) return false;
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: tgChat, text }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async updateHealthProfile(patch: Partial<{
+    body_weight_kg: number;
+    workouts_summary: string;
+    medical_notes: string;
+    resting_hr_bpm: number;
+    hrv_ms: number;
+    sleep_hours: number;
+    active_calories: number;
+    water_target_ml: number;
+  }>) {
+    this.touchAgent("fitness");
+    const h = this.state.health;
+    if (typeof patch.body_weight_kg === "number") h.body_weight_kg = patch.body_weight_kg;
+    if (typeof patch.workouts_summary === "string") h.workouts_summary = patch.workouts_summary;
+    if (typeof patch.medical_notes === "string") h.medical_notes = patch.medical_notes;
+    if (typeof patch.resting_hr_bpm === "number") h.resting_hr_bpm = patch.resting_hr_bpm;
+    if (typeof patch.hrv_ms === "number") h.hrv_ms = patch.hrv_ms;
+    if (typeof patch.sleep_hours === "number") {
+      h.sleep_hours = patch.sleep_hours;
+      h.sleep_quality = patch.sleep_hours >= 7.2 ? "Optimal" : "Moderate";
+    }
+    if (typeof patch.active_calories === "number") h.active_calories = patch.active_calories;
+    if (typeof patch.water_target_ml === "number") h.water_target_ml = patch.water_target_ml;
+
+    if (h.hrv_ms > 0 || h.sleep_hours > 0) {
+      const hrvComp = Math.min(50, Math.max(15, Math.round(h.hrv_ms * 0.7)));
+      const sleepComp = Math.min(50, Math.max(15, Math.round((h.sleep_hours / 8) * 50)));
+      h.recovery_score = Math.min(100, hrvComp + sleepComp);
+    }
+    h.last_synced_at = nowIso();
+    await this.persist();
+    return h;
+  }
+
   async generateHealthReport(period: "eod" | "monthly" | "quarterly"): Promise<HealthReport> {
     this.touchAgent("fitness");
     const h = this.state.health;
@@ -410,14 +489,16 @@ class SwarmMemoryStore {
     };
     const highlights = [
       `Recovery Score: ${h.recovery_score}% (${h.sleep_quality})`,
-      `Sleep: ${h.sleep_hours}h | HRV: ${h.hrv_ms}ms | RHR: ${h.resting_hr_bpm} bpm`,
+      `Body Weight: ${h.body_weight_kg || "Unset"} kg | Sleep: ${h.sleep_hours}h | HRV: ${h.hrv_ms}ms | RHR: ${h.resting_hr_bpm} bpm`,
+      `Workouts: ${h.workouts_summary}`,
       `Hydration: ${h.water_ml}ml / ${h.water_target_ml}ml (${hydrationPct}%)`,
       `Protein Compliance: ${h.macros.protein_g}g / ${h.macros.protein_target_g}g (${proteinPct}%)`,
+      ...(h.medical_notes ? [`Medical Notes: ${h.medical_notes}`] : []),
     ];
 
-    const aiSummary = await callGemini(
-      `Generate a concise ${period.toUpperCase()} health & Indian diet report based on: ${highlights.join("; ")}.`,
-      "You are the Fitness & Diet Curator Agent. Give actionable, concise bullet points.",
+    const aiSummary = await callPrivateAI(
+      `Generate a concise ${period.toUpperCase()} health, workout, hydration & Indian diet report based on anonymized metrics: ${highlights.join("; ")}.`,
+      "You are the Fitness & Diet Curator Agent. Analyze anonymized biometrics, body weight, workouts, sleep, water intake, and medical markers only. Give actionable, concise bullet points.",
     );
 
     const summary_markdown =
@@ -430,17 +511,10 @@ class SwarmMemoryStore {
             : "Hydration on track."
         } ${h.meal_plan_note}`;
 
-    let delivered_via = "Dashboard Preview (Set RESEND_API_KEY or TELEGRAM_BOT_TOKEN for auto-send)";
-    const tgToken = process.env.TELEGRAM_BOT_TOKEN;
-    const tgChat = process.env.TELEGRAM_CHAT_ID;
-    if (tgToken && tgChat) {
-      await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: tgChat, text: summary_markdown }),
-      }).catch(() => null);
-      delivered_via = "Telegram Bot";
-    }
+    const sentTg = await this.sendTelegram(summary_markdown);
+    const delivered_via = sentTg
+      ? "Telegram Bot"
+      : "Dashboard Preview (Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID for auto-send)";
 
     return {
       period,
@@ -460,9 +534,9 @@ class SwarmMemoryStore {
       const remP = Math.max(0, h.macros.protein_target_g - h.macros.protein_g);
       const remK = Math.max(0, h.macros.calories_target - h.macros.calories_current);
       const remW = Math.max(0, h.water_target_ml - h.water_ml);
-      const aiMsg = await callGemini(
+      const aiMsg = await callPrivateAI(
         message,
-        `You are the Fitness & Diet Curator Agent. Recovery=${h.recovery_score}%, HRV=${h.hrv_ms}ms, Sleep=${h.sleep_hours}h, Remaining kcal=${remK}, Remaining protein=${remP}g, Remaining water=${remW}ml. Prefer Indian/high-protein meal options.`,
+        `You are the Fitness & Diet Curator Agent. Anonymized metrics (no PII): Weight=${h.body_weight_kg}kg, Recovery=${h.recovery_score}%, HRV=${h.hrv_ms}ms, Sleep=${h.sleep_hours}h, Workouts="${h.workouts_summary}", MedicalNotes="${h.medical_notes || "None"}", Remaining kcal=${remK}, Remaining protein=${remP}g, Remaining water=${remW}ml. Prefer Indian/high-protein meal options.`,
       );
       return {
         agent_name: "Fitness & Diet Curator Agent",

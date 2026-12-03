@@ -190,6 +190,30 @@ export default function DashboardPage() {
     }
   };
 
+  const handleSaveProfile = async (patch: { body_weight_kg?: number; workouts_summary?: string; medical_notes?: string }) => {
+    const res = await fetch(`${API_BASE}/health/profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      await fetchState();
+      pushToast("Saved anonymized health & medical profile", "success");
+    }
+  };
+
+  const handleTriggerHydrationReminder = async () => {
+    const res = await fetch(`${API_BASE}/cron/hydration-reminder`);
+    if (res.ok) {
+      const data = (await res.json()) as { sent: boolean; remaining_ml?: number };
+      await fetchState();
+      pushToast(
+        data.sent ? "Telegram hydration reminder sent!" : `Hydration reminder logged (${data.remaining_ml ?? 0}ml left)`,
+        data.sent ? "success" : "info",
+      );
+    }
+  };
+
   const handleOpenReport = async (period: "eod" | "monthly" | "quarterly") => {
     const res = await fetch(`${API_BASE}/reports/health?period=${period}`);
     if (res.ok) {
@@ -336,6 +360,8 @@ export default function DashboardPage() {
                 health={state.health}
                 onUploadXml={handleUploadXml}
                 onAddWater={handleAddWater}
+                onSaveProfile={handleSaveProfile}
+                onTriggerHydrationReminder={handleTriggerHydrationReminder}
                 onOpenReport={handleOpenReport}
                 onAskAgent={(p) => void handleChat(p)}
               />

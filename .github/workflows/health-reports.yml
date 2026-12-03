@@ -1,7 +1,9 @@
-name: Automated Health Reports (EOD / Monthly / Quarterly)
+name: Automated Health Reports & Hydration Reminders
 
 on:
   schedule:
+    # Hydration Reminders every 2 hours (09:00 - 21:00 IST = 03:30 - 15:30 UTC)
+    - cron: "30 3,5,7,9,11,13,15 * * *"
     # EOD Report: 21:30 IST (16:00 UTC) daily
     - cron: "0 16 * * *"
     # Monthly Report: 1st of every month at 09:00 IST (03:30 UTC)
@@ -11,17 +13,22 @@ on:
   workflow_dispatch:
 
 jobs:
-  send-reports:
+  health-automation:
     runs-on: ubuntu-latest
     steps:
+      - name: Trigger Hydration Reminder (Telegram)
+        if: ${{ github.event.schedule == '30 3,5,7,9,11,13,15 * * *' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/cron/hydration-reminder"
       - name: Trigger EOD Health Report
+        if: ${{ github.event.schedule == '0 16 * * *' }}
         run: |
           curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=eod"
-      - name: Trigger Monthly Report (if 1st of month)
+      - name: Trigger Monthly Report
         if: ${{ github.event.schedule == '30 3 1 * *' }}
         run: |
           curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=monthly"
-      - name: Trigger Quarterly Report (if quarter start)
+      - name: Trigger Quarterly Report
         if: ${{ github.event.schedule == '30 3 1 1,4,7,10 *' }}
         run: |
           curl -fsS "${{ vars.AGENT_MASTER_URL || 'https://agent-master-zeta.vercel.app' }}/api/v1/reports/health?period=quarterly"

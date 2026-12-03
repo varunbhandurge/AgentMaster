@@ -27,6 +27,9 @@ export interface HealthState {
   sleep_hours: number;
   sleep_quality: string;
   active_calories: number;
+  body_weight_kg: number;
+  workouts_summary: string;
+  medical_notes: string;
   water_ml: number;
   water_target_ml: number;
   training_readiness: string;
